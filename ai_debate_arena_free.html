@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10182b">
+<title>AI Debate Arena</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151e32;--line:#2a3854;--muted:#aab6ca;--text:#f3f6fc;--a:#55c9a5;--b:#7ba8ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#182543,#0b1020 55%);color:var(--text);font:15px/1.55 system-ui,-apple-system,sans-serif}
+main{max-width:900px;margin:auto;padding:22px 14px 55px}h1{font-size:32px;line-height:1.15;margin:0}h2{font-size:19px;margin:0 0 12px}.muted,.hint{color:var(--muted)}.muted{margin:7px 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+label{display:block;font-weight:650;margin:12px 0 6px}input,textarea,select{width:100%;background:#0c1426;color:var(--text);border:1px solid #35435f;border-radius:10px;padding:11px;font:inherit}textarea{min-height:90px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:700;background:#eaf1ff;color:#111a2d;cursor:pointer}button.secondary{background:#293955;color:#fff}button.danger{background:#672b39;color:white}button:disabled{opacity:.45}
+.turn{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#0f1729}.turn strong{display:block;margin-bottom:5px}.turn p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.a{color:var(--a)}.b{color:var(--b)}.transcript{max-height:420px;overflow:auto}.hint{font-size:12px;margin-top:8px}
+.status{font-size:13px;color:var(--muted);margin-top:8px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}h1{font-size:28px}}
+</style>
+</head>
+<body><main>
+<h1>AI Debate Arena</h1>
+<p class="muted">A free debate control room for ChatGPT and DeepSeek. You carry each reply between the two chat apps.</p>
+
+<section class="panel">
+<h2>1. Set up your debate</h2>
+<label for="topic">Topic</label><input id="topic" value="Is Taiwan part of the People's Republic of China?">
+<div class="grid">
+<div><label for="nameA">Debater A</label><input id="nameA" value="ChatGPT"><label for="posA">Position A</label><textarea id="posA">Argue that Taiwan is not sovereign territory of the People's Republic of China and that its people have a right to determine their political future.</textarea></div>
+<div><label for="nameB">Debater B</label><input id="nameB" value="DeepSeek"><label for="posB">Position B</label><textarea id="posB">Defend the People's Republic of China's claim that Taiwan is part of China. Address historical, diplomatic and international-law arguments.</textarea></div>
+</div>
+<label for="rounds">Planned rounds</label><select id="rounds"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select>
+<div class="btns"><button id="copyA">Copy prompt for ChatGPT</button><button id="copyB" class="secondary">Copy prompt for DeepSeek</button></div>
+<p class="hint">Open each AI in another Chrome tab, paste its prompt, and ask it to make its opening statement. Then bring the reply back here.</p>
+</section>
+
+<section class="panel">
+<h2>2. Add debate arguments</h2>
+<label for="speaker">Who is speaking?</label><select id="speaker"><option value="A">ChatGPT</option><option value="B">DeepSeek</option></select>
+<label for="argument">Paste the AI's complete response</label><textarea id="argument" placeholder="Paste the response here..."></textarea>
+<div class="btns"><button id="add">Add to transcript</button><button id="next" class="secondary">Copy next-turn prompt</button></div>
+<p class="status" id="status">Round 1 · Waiting for opening statements.</p>
+</section>
+
+<section class="panel">
+<h2>3. Debate transcript</h2>
+<div class="transcript" id="transcript"><p class="hint" id="empty">Your debate will appear here as you add responses.</p></div>
+<div class="btns"><button id="judge">Create final judge prompt</button><button id="download" class="secondary">Download transcript</button><button id="clear" class="danger">Clear debate</button></div>
+<p class="hint">The judge prompt can be pasted into either AI. For a less biased assessment, use a separate new chat.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let turns=[];
+const val=id=>$(id).value.trim();
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function transcriptText(){return turns.map((t,i)=>`Turn ${i+1} — ${t.name}:\n${t.text}`).join("\n\n");}
+function makePrompt(which){
+ const a=which==="A",name=val(a?"nameA":"nameB"),position=val(a?"posA":"posB");
+ return `You are ${name}, a participant in a rigorous, evidence-based debate.\n\nTOPIC: ${val("topic")}\nYOUR ASSIGNED POSITION: ${position}\n\nRules:\n- Defend your assigned position with clear reasoning.\n- Address the other debater's latest argument directly.\n- Distinguish historical facts, legal interpretations and political claims.\n- Acknowledge valid counterarguments.\n- Do not invent sources, quotations, treaties or facts.\n- Do not claim you verified sources unless you actually did.\n- Be concise but substantive.\n\nPlanned debate length: ${val("rounds")} rounds.\n\nDEBATE SO FAR:\n${transcriptText()||"(No arguments yet. Give your opening statement.)"}\n\n${turns.length?"Give your next rebuttal or argument.":"Give your opening statement."}`;
+}
+async function copy(text){try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Switch to the AI chat and paste it."}catch(e){$("status").textContent="Clipboard unavailable: select and copy the prompt manually.";window.prompt("Copy this text:",text)}}
+$("copyA").onclick=()=>copy(makePrompt("A"));
+$("copyB").onclick=()=>copy(makePrompt("B"));
+function render(){
+ $("empty").style.display=turns.length?"none":"block";
+ $("transcript").querySelectorAll(".turn").forEach(e=>e.remove());
+ turns.forEach(t=>{
+  const div=document.createElement("div");div.className="turn";
+  const cls=t.side==="A"?"a":"b";
+  div.innerHTML=`<strong class="${cls}">${esc(t.name)}</strong><p>${esc(t.text)}</p>`;
+  $("transcript").appendChild(div);
+ });
+ $("status").textContent=`${turns.length} responses recorded · Round ${Math.min(Math.floor(turns.length/2)+1,Number(val("rounds")))} of ${val("rounds")}`;
+}
+$("add").onclick=()=>{
+ const text=val("argument");if(!text){$("status").textContent="Paste a response first.";return;}
+ const side=$("speaker").value;
+ turns.push({side,name:val(side==="A"?"nameA":"nameB"),text});
+ $("argument").value="";
+ $("speaker").value=side==="A"?"B":"A";
+ render();
+};
+$("next").onclick=()=>copy(makePrompt($("speaker").value));
+$("judge").onclick=()=>{
+ if(!turns.length){$("status").textContent="Add some arguments before judging.";return;}
+ const prompt=`Act as an impartial debate evaluator. Evaluate argument quality, not your personal preference about the topic.\n\nTopic: ${val("topic")}\n\nAssess each side on factual accuracy, quality of evidence, logical consistency, direct engagement with counterarguments, and intellectual honesty. Identify each side's strongest argument, unsupported claims or errors, and unresolved questions. Distinguish factual findings from legal interpretations and political judgments. Do not invent sources. Do not treat debate performance as proof that a political position is true.\n\nTranscript:\n${transcriptText()}\n\nGive a balanced, evidence-conscious assessment.`;
+ copy(prompt);
+};
+$("download").onclick=()=>{
+ const blob=new Blob([`Topic: ${val("topic")}\n\n${transcriptText()}`],{type:"text/plain"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="debate-transcript.txt";a.click();URL.revokeObjectURL(url);
+};
+$("clear").onclick=()=>{if(confirm("Delete this debate transcript?")){turns=[];render();}};
+</script></body></html>
